@@ -13,11 +13,19 @@
     { t: 'Hacker News', u: 'https://news.ycombinator.com' }
   ];
   var current = '';
+  var MODES = [
+    { id: 'frame', label: 'Embedded' },
+    { id: 'full', label: 'Full page' },
+    { id: 'builtin', label: 'TV browser' }
+  ];
+  function modeLabel(id) { return MODES.filter(function (m) { return m.id === id; })[0].label; }
 
   function load(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
   var bookmarks = load('jini.bookmarks', DEFAULTS);
   var recent = load('jini.recent', []);
+  var defaultMode = load('jini.mode', 'full');
+  if (!MODES.some(function (m) { return m.id === defaultMode; })) defaultMode = 'full';
 
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -34,8 +42,12 @@
 
   function tile(item, parent) {
     var b = document.createElement('button');
-    b.className = 'tile'; b.textContent = item.t || item.u;
-    b.onclick = function () { navigate(item.u); };
+    b.className = 'tile';
+    b.textContent = item.t || item.u;
+    var tag = document.createElement('small');
+    tag.textContent = modeLabel(item.m || defaultMode);
+    b.appendChild(tag);
+    b.onclick = function () { navigate(item.u, item.m); };
     parent.appendChild(b);
   }
 
@@ -51,15 +63,18 @@
     focusFirst(home);
   }
 
-  function navigate(input) {
+  function navigate(input, mode) {
     var url = normalize(input);
     if (!url) return;
+    mode = mode || defaultMode;
+    recent = [{ t: url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), u: url, m: mode }]
+      .concat(recent.filter(function (r) { return r.u !== url; })).slice(0, 12);
+    save('jini.recent', recent);
+    if (mode === 'full') { window.location.href = url; return; }
+    if (mode === 'builtin') { launchTvBrowser(url); return; }
     current = url; urlBox.value = url;
     home.hidden = true; view.hidden = false; blocked.hidden = true;
     frame.src = url;
-    recent = [{ t: url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), u: url }]
-      .concat(recent.filter(function (r) { return r.u !== url; })).slice(0, 12);
-    save('jini.recent', recent);
     // Sites sending X-Frame-Options / CSP frame-ancestors never fire a useful load;
     // if nothing loads in a few seconds, offer full-page mode.
     var loaded = false;
@@ -68,12 +83,35 @@
     navigate.h = setTimeout(function () { if (!loaded && current === url) blocked.hidden = false; }, 8000);
   }
 
+  // Hand the URL to Samsung's built-in browser. Support varies by model/firmware,
+  // so fall back to full-page navigation if the launch is unavailable or fails.
+  function launchTvBrowser(url) {
+    try {
+      var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', url);
+      tizen.application.launchAppControl(ctl, null,
+        function () { toast('Opened in TV browser'); },
+        function () { toast('TV browser unavailable, opening full page'); window.location.href = url; });
+    } catch (e) {
+      toast('TV browser unavailable here, opening full page');
+      window.location.href = url;
+    }
+  }
+
+  function cycleMode() {
+    var i = MODES.findIndex(function (m) { return m.id === defaultMode; });
+    defaultMode = MODES[(i + 1) % MODES.length].id;
+    save('jini.mode', defaultMode); updateModeButton(); renderHome();
+    toast('Open pages as: ' + modeLabel(defaultMode));
+  }
+  function updateModeButton() { $('btn-mode').textContent = 'Open as: ' + modeLabel(defaultMode); }
+
   function fullPage() { if (current) window.location.href = current; else toast('Nothing to open'); }
 
   function bookmark() {
-    if (!current) return toast('Open a page first');
-    if (bookmarks.some(function (b) { return b.u === current; })) return toast('Already bookmarked');
-    bookmarks.push({ t: current.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), u: current });
+    var u = current || normalize(urlBox.value);
+    if (!u) return toast('Type an address first');
+    if (bookmarks.some(function (b) { return b.u === u; })) return toast('Already bookmarked');
+    bookmarks.push({ t: u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), u: u, m: current ? 'frame' : defaultMode });
     save('jini.bookmarks', bookmarks); toast('Bookmarked');
   }
 
@@ -125,6 +163,7 @@
   $('btn-back').onclick = function () { try { frame.contentWindow.history.back(); } catch (e) { toast('Back is not available for this page'); } };
   $('btn-fwd').onclick = function () { try { frame.contentWindow.history.forward(); } catch (e) { toast('Forward is not available for this page'); } };
   $('btn-star').onclick = bookmark;
+  $('btn-mode').onclick = cycleMode;
   $('btn-full').onclick = fullPage;
   $('btn-open').onclick = fullPage;
 
@@ -132,5 +171,6 @@
     ['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'].forEach(function (k) { tizen.tvinputdevice.registerKey(k); });
   } catch (e) { /* not running on a TV / emulator without the API */ }
 
+  updateModeButton();
   showHome();
 })();
