@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Jini</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="bar">
+  <button id="btn-back" class="nav" title="Back">&#9664;</button>
+  <button id="btn-fwd" class="nav" title="Forward">&#9654;</button>
+  <button id="btn-home" class="nav" title="Home">&#8962;</button>
+  <input id="url" class="nav" type="text" placeholder="Search or enter address" autocomplete="off" spellcheck="false">
+  <button id="btn-go" class="nav">Go</button>
+  <button id="btn-star" class="nav" title="Bookmark this page">&#9733;</button>
+  <button id="btn-full" class="nav" title="Open full page (leaves Jini UI)">Full page</button>
+</header>
+
+<main>
+  <section id="home">
+    <h1>Jini</h1>
+    <h2>Bookmarks</h2>
+    <div id="tiles" class="grid"></div>
+    <h2>Recent</h2>
+    <div id="recent" class="grid"></div>
+  </section>
+  <section id="view" hidden>
+    <iframe id="frame" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+    <div id="blocked" hidden>
+      <p>This site refuses to be shown inside Jini.</p>
+      <button id="btn-open" class="nav">Open as full page</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast" hidden></div>
+<script src="js/app.js"></script>
+</body>
+</html>
